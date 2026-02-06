@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Online Quiz Maker</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0; padding: 0;
+      display: flex; flex-direction: column; align-items: center;
+      background: #f2f2f2;
+    }
+    header {
+      background: #4CAF50;
+      color: white;
+      width: 100%; padding: 15px;
+      text-align: center;
+    }
+    .container {
+      margin-top: 20px;
+      background: white; padding: 20px;
+      border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.1);
+      max-width: 600px; width: 100%;
+    }
+    button {
+      padding: 10px 15px; margin: 5px;
+      border: none; border-radius: 5px;
+      background: #4CAF50; color: white; cursor: pointer;
+    }
+    button:hover { background: #45a049; }
+    input, select {
+      width: 100%; padding: 8px; margin: 5px 0;
+      border-radius: 5px; border: 1px solid #ccc;
+    }
+    .hidden { display: none; }
+    ul { list-style: none; padding: 0; }
+    li { margin: 8px 0; }
+    .question { font-weight: bold; margin-top: 10px; }
+    .result { font-size: 18px; font-weight: bold; margin-top: 20px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Online Quiz Maker</h1>
+  </header>
+
+  <div class="container" id="auth-section">
+    <h2>Login / Register</h2>
+    <input type="text" id="username" placeholder="Enter Username">
+    <input type="password" id="password" placeholder="Enter Password">
+    <button onclick="register()">Register</button>
+    <button onclick="login()">Login</button>
+    <p id="auth-msg"></p>
+  </div>
+
+  <div class="container hidden" id="home">
+    <h2>Welcome <span id="userDisplay"></span> 👋</h2>
+    <button onclick="showCreateQuiz()">➕ Create Quiz</button>
+    <button onclick="showQuizList()">📚 Take Quiz</button>
+    <button onclick="logout()">🚪 Logout</button>
+  </div>
+
+  <div class="container hidden" id="create-quiz">
+    <h2>Create Quiz</h2>
+    <input type="text" id="quizTitle" placeholder="Quiz Title">
+    <div id="questions-container"></div>
+    <button onclick="addQuestion()">➕ Add Question</button>
+    <button onclick="saveQuiz()">💾 Save Quiz</button>
+    <button onclick="goHome()">⬅ Back</button>
+  </div>
+
+  <div class="container hidden" id="quiz-list">
+    <h2>Available Quizzes</h2>
+    <ul id="quizListUl"></ul>
+    <button onclick="goHome()">⬅ Back</button>
+  </div>
+
+  <div class="container hidden" id="take-quiz">
+    <h2 id="quizTitleDisplay"></h2>
+    <div id="quizQuestions"></div>
+    <button onclick="submitQuiz()">✅ Submit</button>
+    <button onclick="showQuizList()">⬅ Back</button>
+    <div class="result" id="quizResult"></div>
+  </div>
+
+  <script>
+    // LocalStorage keys: users, quizzes, sessionUser
+    let currentQuiz = null;
+
+    function register() {
+      let username = document.getElementById("username").value;
+      let password = document.getElementById("password").value;
+      if (!username || !password) return alert("Enter all fields!");
+
+      let users = JSON.parse(localStorage.getItem("users") || "{}");
+      if (users[username]) {
+        document.getElementById("auth-msg").innerText = "User already exists!";
+      } else {
+        users[username] = password;
+        localStorage.setItem("users", JSON.stringify(users));
+        document.getElementById("auth-msg").innerText = "Registration successful!";
+      }
+    }
+
+    function login() {
+      let username = document.getElementById("username").value;
+      let password = document.getElementById("password").value;
+      let users = JSON.parse(localStorage.getItem("users") || "{}");
+
+      if (users[username] === password) {
+        localStorage.setItem("sessionUser", username);
+        document.getElementById("auth-section").classList.add("hidden");
+        document.getElementById("home").classList.remove("hidden");
+        document.getElementById("userDisplay").innerText = username;
+      } else {
+        document.getElementById("auth-msg").innerText = "Invalid login!";
+      }
+    }
+
+    function logout() {
+      localStorage.removeItem("sessionUser");
+      location.reload();
+    }
+
+    function goHome() {
+      hideAll();
+      document.getElementById("home").classList.remove("hidden");
+    }
+
+    function hideAll() {
+      document.getElementById("home").classList.add("hidden");
+      document.getElementById("create-quiz").classList.add("hidden");
+      document.getElementById("quiz-list").classList.add("hidden");
+      document.getElementById("take-quiz").classList.add("hidden");
+    }
+
+    function showCreateQuiz() {
+      hideAll();
+      document.getElementById("create-quiz").classList.remove("hidden");
+      document.getElementById("questions-container").innerHTML = "";
+      addQuestion();
+    }
+
+    function addQuestion() {
+      let container = document.getElementById("questions-container");
+      let qIndex = container.children.length + 1;
+      let html = `
+        <div class="question-block">
+          <input type="text" placeholder="Question ${qIndex}" class="q-text">
+          <input type="text" placeholder="Option A" class="opt">
+          <input type="text" placeholder="Option B" class="opt">
+          <input type="text" placeholder="Option C" class="opt">
+          <input type="text" placeholder="Option D" class="opt">
+          <select class="answer">
+            <option value="">Correct Answer</option>
+            <option value="0">A</option>
+            <option value="1">B</option>
+            <option value="2">C</option>
+            <option value="3">D</option>
+          </select>
+          <hr>
+        </div>`;
+      container.insertAdjacentHTML("beforeend", html);
+    }
+
+    function saveQuiz() {
+      let title = document.getElementById("quizTitle").value;
+      let qBlocks = document.querySelectorAll(".question-block");
+      if (!title || qBlocks.length === 0) return alert("Add a title and at least one question!");
+
+      let quiz = { title, questions: [] };
+      qBlocks.forEach(block => {
+        let qText = block.querySelector(".q-text").value;
+        let opts = [...block.querySelectorAll(".opt")].map(o => o.value);
+        let ans = block.querySelector(".answer").value;
+        if (qText && opts.every(o => o) && ans !== "") {
+          quiz.questions.push({ qText, opts, ans });
+        }
+      });
+
+      let quizzes = JSON.parse(localStorage.getItem("quizzes") || "[]");
+      quizzes.push(quiz);
+      localStorage.setItem("quizzes", JSON.stringify(quizzes));
+      alert("Quiz saved!");
+      goHome();
+    }
+
+    function showQuizList() {
+      hideAll();
+      document.getElementById("quiz-list").classList.remove("hidden");
+      let quizzes = JSON.parse(localStorage.getItem("quizzes") || "[]");
+      let ul = document.getElementById("quizListUl");
+      ul.innerHTML = "";
+      quizzes.forEach((quiz, index) => {
+        let li = `<li><button onclick="takeQuiz(${index})">${quiz.title}</button></li>`;
+        ul.insertAdjacentHTML("beforeend", li);
+      });
+    }
+
+    function takeQuiz(index) {
+      hideAll();
+      document.getElementById("take-quiz").classList.remove("hidden");
+      let quizzes = JSON.parse(localStorage.getItem("quizzes") || "[]");
+      currentQuiz = quizzes[index];
+      document.getElementById("quizTitleDisplay").innerText = currentQuiz.title;
+
+      let qDiv = document.getElementById("quizQuestions");
+      qDiv.innerHTML = "";
+      currentQuiz.questions.forEach((q, qi) => {
+        let optsHtml = q.opts.map((opt, oi) =>
+          `<label><input type="radio" name="q${qi}" value="${oi}"> ${opt}</label><br>`
+        ).join("");
+        qDiv.insertAdjacentHTML("beforeend", `<div class="question">${q.qText}</div>${optsHtml}`);
+      });
+    }
+
+    function submitQuiz() {
+      let score = 0;
+      currentQuiz.questions.forEach((q, qi) => {
+        let selected = document.querySelector(`input[name="q${qi}"]:checked`);
+        if (selected && selected.value == q.ans) score++;
+      });
+      document.getElementById("quizResult").innerText = 
+        `You scored ${score} out of ${currentQuiz.questions.length}`;
+    }
+
+    // Auto-login if session
+    window.onload = () => {
+      let user = localStorage.getItem("sessionUser");
+      if (user) {
+        document.getElementById("auth-section").classList.add("hidden");
+        document.getElementById("home").classList.remove("hidden");
+        document.getElementById("userDisplay").innerText = user;
+      }
+    }
+  </script>
+</body>
+</html>
